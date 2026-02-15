@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ficha de Seguimiento Conductual</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --azul-pro: #0f172a;
+            --plomo-bg: #f8fafc;
+            --plomo-borde: #e2e8f0;
+            --verde-exito: #10b981;
+            --blanco: #ffffff;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--plomo-bg);
+            padding: 10px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 900px;
+            min-width: 320px; /* Seguridad para que no se colapse */
+            margin: 10px auto;
+            background: var(--blanco);
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            padding: 15px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--plomo-bg);
+            padding-bottom: 10px;
+        }
+
+        /* DISEÑO DE GRILLA REFORZADO */
+        .grid-container {
+            display: grid;
+            grid-template-columns: minmax(150px, 3.5fr) repeat(7, 1fr) 1.2fr;
+            gap: 5px;
+            align-items: center;
+            overflow-x: auto; /* Permite scroll si la pantalla es muy pequeña */
+        }
+
+        .category-title {
+            grid-column: 1 / -1; /* Ocupa todo el ancho siempre */
+            background: #e2e8f0;
+            color: #1e293b;
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 4px;
+            text-align: left;
+        }
+
+        .header-labels {
+            font-weight: 700;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            color: #64748b;
+            text-align: center;
+        }
+
+        .criterio-txt {
+            text-align: left;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 8px 0;
+            color: #334155;
+            line-height: 1.2;
+        }
+
+        input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+            accent-color: var(--azul-pro);
+            margin: auto;
+        }
+
+        .progress-box {
+            background: #f1f5f9;
+            border-radius: 10px;
+            height: 8px;
+            width: 100%;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--verde-exito);
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+
+        .actions {
+            margin-top: 25px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+        }
+
+        .btn-pdf { background: var(--azul-pro); color: white; }
+        .btn-reset { background: #fee2e2; color: #ef4444; }
+
+        @media (max-width: 600px) {
+            .grid-container { grid-template-columns: 2.5fr repeat(7, 0.6fr) 1fr; }
+            .criterio-txt { font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h2 style="margin:0; font-size: 1.2rem;">Plan de Acción Conductual</h2>
+        <p style="font-size: 0.75rem; color: #64748b;">Los datos se guardan en el navegador automáticamente</p>
+    </header>
+
+    <div class="grid-container" id="board">
+        <div class="header-labels" style="text-align: left;">Conductas</div>
+        <div class="header-labels">L</div><div class="header-labels">M</div><div class="header-labels">M</div>
+        <div class="header-labels">J</div><div class="header-labels">V</div><div class="header-labels">S</div>
+        <div class="header-labels">D</div><div class="header-labels">Logro</div>
+        
+        </div>
+
+    <div class="actions">
+        <button class="btn btn-pdf" onclick="downloadPDF()">Descargar PDF</button>
+        <button class="btn btn-reset" onclick="resetAll()">Limpiar Semana</button>
+    </div>
+</div>
+
+<script>
+    const categorias = [
+        {
+            titulo: "1. Hiper-responsabilidad y Control",
+            items: [
+                "Delegar actividades de mantenimiento/albañilería",
+                "Permitir participación de otros en ministerios",
+                "Aceptar apoyo sin buscar perfección",
+                "Fomentar el aprendizaje de otras personas"
+            ]
+        },
+        {
+            titulo: "2. Retención y Negociación",
+            items: [
+                "Evitar usar concesiones económicas como control",
+                "Ejercer el ministerio pastoral con autonomía (independiente)",
+                "Realizar una planificación equilibrada"
+            ]
+        },
+        {
+            titulo: "3. Rescate y Protección Excesiva",
+            items: [
+                "No monitorear constantemente cargas de esposa",
+                "Permitir que su esposa trabaje en la tienda",
+                "Atención al propio riesgo físico"
+            ]
+        },
+        {
+            titulo: "4. Gestión del Tiempo y Ocio",
+            items: [
+                "Establecer límites claros",
+                "Evitar impuntualidad por sobrecarga"
+            ]
+        }
+    ];
+
+    const board = document.getElementById('board');
+    let rowIdx = 0;
+
+    categorias.forEach(cat => {
+        const title = document.createElement('div');
+        title.className = 'category-title';
+        title.innerText = cat.titulo;
+        board.appendChild(title);
+
+        cat.items.forEach(texto => {
+            const currentR = rowIdx;
+            
+            // Texto
+            const txt = document.createElement('div');
+            txt.className = 'criterio-txt';
+            txt.innerText = texto;
+            board.appendChild(txt);
+
+            // Checks
+            for(let d=0; d<7; d++) {
+                const id = `f-${currentR}-${d}`;
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.id = id;
+                if(localStorage.getItem(id) === 'true') cb.checked = true;
+                cb.onclick = () => {
+                    localStorage.setItem(id, cb.checked);
+                    actualizarProgreso(currentR);
+                };
+                board.appendChild(cb);
+            }
+
+            // Barra
+            const pBox = document.createElement('div');
+            pBox.className = 'progress-box';
+            pBox.innerHTML = `<div id="bar-${currentR}" class="progress-bar"></div>`;
+            board.appendChild(pBox);
+            
+            actualizarProgreso(currentR);
+            rowIdx++;
+        });
+    });
+
+    function actualizarProgreso(r) {
+        let c = 0;
+        for(let d=0; d<7; d++) {
+            if(document.getElementById(`f-${r}-${d}`).checked) c++;
+        }
+        document.getElementById(`bar-${r}`).style.width = (c/7*100) + '%';
+    }
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text("REGISTRO DE SEGUIMIENTO CONDUCTUAL", 20, 20);
+        let y = 40;
+        let r = 0;
+        categorias.forEach(c => {
+            doc.setFont(undefined, 'bold');
+            doc.text(c.titulo, 20, y); y += 8;
+            doc.setFont(undefined, 'normal');
+            c.items.forEach(i => {
+                let count = 0; for(let d=0; d<7; d++) if(document.getElementById(`f-${r}-${d}`).checked) count++;
+                doc.text(`- ${i}: ${count}/7`, 25, y);
+                y += 7; r++;
+                if(y > 280) { doc.addPage(); y = 20; }
+            });
+            y += 5;
+        });
+        doc.save("Ficha_Conductual.pdf");
+    }
+
+    function resetAll() {
+        if(confirm("¿Borrar todo?")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>
